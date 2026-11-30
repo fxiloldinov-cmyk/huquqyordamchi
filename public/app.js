@@ -32,6 +32,8 @@ const lexUrl = (id, title) => id ? `https://lex.uz/docs/${id}` : `https://lex.uz
 const DOC_TEMPLATES = {
   ish_haqi: {
     title: "To'lanmagan ish haqini talab qilish arizasi",
+    short: "Ish haqi talabi",
+    sources: ["https://lex.uz/docs/-6257288"],
     desc: "Mehnat kodeksining 253 va 333-moddalari asosida hisoblangan maosh va kompensatsiya talabi.",
     fields: [
       { id: "employer", label: "Ish beruvchi tashkilot nomi", placeholder: "«Falonchi MChJ» rahbari A.B.ga", type: "text" },
@@ -69,6 +71,8 @@ Sana: ${localDate()}
 
   istemol_da_vo: {
     title: "Sifatsiz tovar uchun pulni qaytarish talabnomasi (Pretenziya)",
+    short: "Sifatsiz tovar",
+    sources: ["https://lex.uz/docs/-4704"],
     desc: "Iste'molchilar huquqlarini himoya qilish to'g'risidagi qonunning 13–14-moddalari asosida.",
     fields: [
       { id: "store", label: "Do'kon yoki sotuvchi nomi", placeholder: "«TexnoMart» do'koni ma'muriyatiga", type: "text" },
@@ -105,6 +109,8 @@ Sana: ${localDate()}
 
   ijara_shartnoma: {
     title: "Turar joy ijara shartnomasi (Namuna)",
+    short: "Uy ijarasi shartnomasi",
+    sources: ["https://lex.uz/docs/-180552"],
     desc: "Fuqarolik kodeksining 600-moddasi (uy-joyni ijaraga berish shartnomasi) asosidagi namuna. ijara.soliq.uz da ro'yxatdan o'tkazish kerak.",
     fields: [
       { id: "city", label: "Shartnoma tuzilgan joy", placeholder: "Toshkent shahri", type: "text" },
@@ -155,6 +161,8 @@ IJARACHI:         _______________ (${data.tenant || "Ijarachi"})
 
   mehnat_boshash: {
     title: "O'z xohishi bilan ishdan bo'shash to'g'risida ariza",
+    short: "Ishdan bo‘shash",
+    sources: ["https://lex.uz/docs/-6257288"],
     desc: "Mehnat kodeksining 160-moddasiga muvofiq (xodimning tashabbusi bilan) mehnat shartnomasini bekor qilish.",
     fields: [
       { id: "director", label: "Tashkilot rahbari lavozimi va F.I.O.", placeholder: "«Korxona nomi» Bosh direktoriga", type: "text" },
@@ -376,7 +384,7 @@ $("#doc-tabs").addEventListener("click", (e) => {
 
 $("#btn-copy-doc").addEventListener("click", () => {
   const text = $("#doc-paper").textContent;
-  navigator.clipboard.writeText(text).then(() => {
+  Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => {
     const btn = $("#btn-copy-doc");
     btn.textContent = "Nusxa olindi";
     setTimeout(() => { btn.textContent = "Nusxa olish"; }, 2000);
@@ -412,9 +420,12 @@ $("#btn-print-doc").addEventListener("click", () => {
 <style>@page{margin:18mm}body{margin:0;font:12pt/1.5 "Times New Roman",serif;color:#000}pre{white-space:pre-wrap;font:inherit;margin:0}</style>
 </head><body><pre>${escapeHtml(text)}</pre></body></html>`);
   d.close();
+  // Telefon brauzerlarida print() kutmaydi: iframe chop etish oynasi yopilgach olib tashlanadi.
+  const done = () => frame.remove();
+  frame.contentWindow.addEventListener("afterprint", done, { once: true });
+  setTimeout(done, 60000);
   frame.contentWindow.focus();
   frame.contentWindow.print();
-  setTimeout(() => frame.remove(), 1000);
 });
 
 // CLICKS & CHIPS
