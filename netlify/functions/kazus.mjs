@@ -114,7 +114,8 @@ export default async (req, context) => {
   if (kazus.length > MAX_KAZUS) return jsonError(`Kazus juda uzun (maksimal ${MAX_KAZUS} belgi).`, 400);
 
   const fan = FANLAR[body?.fan] ? body.fan : "boshqa";
-  const mode = ["namuna", "ozim", "standart"].includes(body?.mode) ? body.mode : "standart";
+  // Maslahat rejimida javob shakli kerak emas: namunaviy to'liq yechim AI'ga berilmaydi, shakl talab qilinmaydi.
+  const mode = !hint && ["namuna", "ozim", "standart"].includes(body?.mode) ? body.mode : "standart";
 
   let formatBlock;
   let fewShot = [];

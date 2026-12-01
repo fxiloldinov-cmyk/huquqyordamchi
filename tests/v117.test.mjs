@@ -251,6 +251,12 @@ test('student hint mode asks for step-by-step guidance, not a finished answer, a
     assert.match(userMsg, /BOSQICHMA-BOSQICH MASLAHAT/); assert.match(userMsg, /Tayyor yechim, yakuniy xulosa yoki to‘liq javob YOZMANG/);
     assert.match(userMsg, /o‘qituvchi yoki universitet bahosi emas/); assert.ok(!/JAVOB SHAKLI/.test(userMsg));
     assert.match(text, /⁣HK:SRC:/);
+    // Namuna yoki o'z shakli tanlangan bo'lsa ham maslahatga namunaviy to'liq yechim qo'shilmaydi va shakl talab qilinmaydi.
+    for (const mode of ['namuna', 'ozim']) {
+      store.resetMemoryStore(); sent = null;
+      const r2 = await kazus(R('/api/kazus', 'POST', { kazus: 'Qarz beruvchi qarz shartnomasi bo‘yicha pul berdi, qaytarish muddati belgilanmagan, tilxat bor.', fan: 'fuqarolik', task: 'hint', mode }), { ip: 'v117-hint-' + mode });
+      assert.equal(r2.status, 200); await r2.text(); assert.equal(sent.contents.length, 1);
+    }
   } finally { globalThis.fetch = old.f; if (old.k === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = old.k; }
 });
 
