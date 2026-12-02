@@ -487,6 +487,7 @@
     "Hisob": ["Аккаунт", "Account"],
     "Ommaviy oferta shartlarini qabul qiling.": ["Примите условия публичной оферты.", "Please accept the public offer terms."],
     "Hisobingizga kirdingiz.": ["Вы вошли в аккаунт.", "You are signed in."],
+    "Email xizmati hali sozlanmagan: tasdiqlash va parolni tiklash xatlari hozircha yuborilmaydi.": ["Почтовый сервис ещё не настроен: письма для подтверждения и восстановления пароля пока не отправляются.", "Email service is not set up yet: verification and password-reset emails are not sent for now."],
     "Hisob yaratildi. Xush kelibsiz!": ["Аккаунт создан. Добро пожаловать!", "Account created. Welcome!"],
     "Hisob xizmati hozircha ulanmagan. Keyinroq urinib ko‘ring.": ["Сервис аккаунтов пока не подключён. Попробуйте позже.", "The account service is not connected yet. Please try later."],
     "Email yoki parol noto‘g‘ri.": ["Неверный email или пароль.", "Incorrect email or password."],

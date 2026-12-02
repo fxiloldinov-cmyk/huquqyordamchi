@@ -6,6 +6,8 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const TYPE = { kazus: "Kazus tahlili", chat: "AI suhbat", search: "Aqlli qidiruv", doc: "Hujjat" };
   let user = null;
+  let mailOn = true; // /api/auth/me → mail: email xizmati (Resend) sozlanganmi
+  const MAIL_OFF = "Email xizmati hali sozlanmagan: tasdiqlash va parolni tiklash xatlari hozircha yuborilmaydi.";
   let pending = null; // kirishdan keyin bajariladigan amal (masalan, saqlash)
 
   async function api(path, opts = {}) {
@@ -60,7 +62,7 @@
     if (!dlg.open) dlg.showModal();
     (m === "reset" ? form.password : form.email).focus();
   }
-  $("#auth-forgot")?.addEventListener("click", () => openAuth("forgot", "Hisobingiz emailini kiriting — tiklash havolasi yuboriladi."));
+  $("#auth-forgot")?.addEventListener("click", () => mailOn ? openAuth("forgot", "Hisobingiz emailini kiriting — tiklash havolasi yuboriladi.") : (msg.textContent = T(MAIL_OFF)));
   dlg?.addEventListener("click", (e) => {
     const tab = e.target.closest("[data-auth-tab]");
     if (tab) setMode(tab.dataset.authTab);
@@ -120,6 +122,7 @@
     if (v) {
       v.hidden = false;
       v.innerHTML = user.emailVerified ? `<span class="ok">Email tasdiqlangan</span>`
+        : !mailOn ? `<span>Email tasdiqlanmagan.</span> <span class="acc-sub">${esc(T(MAIL_OFF))}</span>`
         : `<span>Email tasdiqlanmagan.</span> <button type="button" class="link-btn" data-acc-verify>Tasdiqlash xatini yuborish</button>`;
     }
     box.innerHTML = `<p class="acc-loading">Yuklanmoqda…</p>`;
@@ -268,7 +271,7 @@
     catch (err) { toast(err.message); }
   }
   (async () => {
-    try { user = (await api("/api/auth/me")).user; } catch { user = null; }
+    try { const d = await api("/api/auth/me"); user = d.user; mailOn = d.mail !== false; } catch { user = null; }
     renderHeader();
     await handleLinkToken();
     if (location.hash === "#account") renderAccount();
