@@ -483,6 +483,23 @@ for (const [id, c] of Object.entries(CODES)) {
   c.asOf = c.laws.length > 1 ? c.laws.map((l, i) => `${i + 1}-qism ${l.asOf}`).join(', ') : c.laws[0].asOf;
 }
 const qismOf = (code, law) => code.laws.length > 1 ? code.laws.indexOf(law) + 1 : null;
+// Inglizcha javobdagi havolalar: "Civil Code, Art. 434", "Article 382 of the Civil Code", "Tax Code, Articles 237 and 238".
+// Faqat kodeks nomi yozilganda taniladi; nomsiz "Art. 5" hech bir kodeksga bog'lanmaydi. Ro'yxat faqat ko'plikdan
+// ("Articles", "Arts.") keyin o'qiladi: "Art. 14, 20 days" dagi 20 modda emas.
+const EN_CODE = {
+  mk: ['Labour Code', 'labou?r code'], ok: ['Family Code', 'family code'], fk: ['Civil Code', 'civil code'], fpk: ['Civil Procedure Code', 'civil procedur(?:e|al) code'],
+  jk: ['Criminal Code', 'criminal code'], jpk: ['Criminal Procedure Code', 'criminal procedur(?:e|al) code'],
+  mjtk: ['Code on Administrative Liability', 'code (?:on|of) administrative (?:liability|responsibility|offen[cs]es)|administrative (?:liability|responsibility|offen[cs]es) code'],
+  kon: ['Constitution', 'constitution'], sk: ['Tax Code', 'tax code'], ujk: ['Housing Code', 'housing code'], ipk: ['Economic Procedure Code', 'economic procedur(?:e|al) code'],
+  ist: ['Consumer Rights Law', 'consumer rights (?:protection )?law|consumer protection law|law on (?:the )?protection of consumer rights|law on consumer rights(?: protection)?'],
+  jik: ['Penal Enforcement Code', 'penal enforcement code|criminal executive code'], msk: ['Code of Administrative Court Procedure', 'code (?:of|on) administrative (?:court )?(?:procedure|proceedings)|administrative procedure code'],
+};
+const EN_NUM = String.raw`\d{1,4}(?:-\d{1,4}(?![\d-]))?`, EN_ARTS = String.raw`(?:(?:articles|arts\.?)\s*(${EN_NUM}(?:\s*(?:,|and|–|—)\s*${EN_NUM})*)|(?:article|art\.?)\s*(${EN_NUM}))`;
+for (const [id, [title, name]] of Object.entries(EN_CODE)) {
+  CODES[id].en = title;
+  CODES[id].enRe = [new RegExp(String.raw`(?<![a-z])(?:${name})(?:\s+of\s+(?:the\s+republic\s+of\s+)?uzbekistan)?\s*[,(:]?\s*${EN_ARTS}`, 'g'),
+    new RegExp(String.raw`${EN_ARTS}(?:\s*\(\d+\))?\s*,?\s*(?:of|in|under)\s+(?:the\s+)?(?:uzbek\s+|uzbekistan(?:'s)?\s+)?(?:${name})`, 'g')];
+}
 
 // ---- Havolalarni ajratish ----
 // "MK 163", "MKning 165-moddasi", "Mehnat kodeksining 160, 161 va 163-moddalari", "OK 27-moddaning 9-qismi",
@@ -492,7 +509,9 @@ export function lawRefs(text) {
   const t = prep(text), out = Object.fromEntries(CODE_IDS.map(id => [id, []]));
   for (const c of Object.values(CODES)) {
     c.refRe.lastIndex = 0;
-    for (const m of t.matchAll(c.refRe)) for (const tok of m[1].match(/\d{1,4}(?:-\d{1,4})?/g) || []) {
+    const found = [...t.matchAll(c.refRe)].map(m => m[1]);
+    for (const re of c.enRe || []) for (const m of t.matchAll(re)) found.push(m[1] || m[2]);
+    for (const list of found) for (const tok of list.match(/\d{1,4}(?:-\d{1,4})?/g) || []) {
       const [x, y] = tok.split('-');
       if (y && +y > +x) out[c.id].push(x, y); else out[c.id].push(tok);
     }
@@ -653,9 +672,38 @@ const RU_GLOSS = [
 const isRussian = q => /[ыэщъ]|(?:^|[^а-яёўқғҳ])(что|как|меня|мне|какой|какое|какая|это|если|можно|ли)(?![а-яёўқғҳ])/i.test(q);
 export const ruGloss = q => isRussian(q) ? RU_GLOSS.filter(([re]) => re.test(q.toLowerCase())).map(([, uz]) => uz).join('. ') : '';
 
+// Inglizcha savollar (Business / Travel Legal, inglizcha interfeys): xuddi shu usul. O'zbekcha atamalar rasmiy matndagi
+// sarlavha va iboralardan olingan (FK, MK, SK, IPK, Iste'molchilar qonuni); bu tarjima emas, faqat manba topish uchun.
+const EN_GLOSS = [
+  [/\bcontract|\bagreement/, 'shartnoma'], [/\bsuppl(?:y|ier|ies)|\bdeliver/, 'mahsulot yetkazib berish shartnomasi tovarlarni yetkazib berish'],
+  [/\blate\b|\bdelay|overdue/, 'ijroning kechiktirib yuborilishi majburiyatni bajarishni kechiktirish'], [/penalt|liquidated damages|late fee/, 'neustoyka'],
+  [/terminat|\bcancel|rescind/, "shartnomani o'zgartirish va bekor qilish"], [/\bdamages\b|\bloss(?:es)?\b|compensat|lost profit/, 'boy berilgan foyda'],
+  [/breach|non-?performance|\bliab/, 'majburiyatlarni buzganlik uchun javobgarlik asoslari'], [/force majeure/, "yengib bo'lmaydigan kuch majburiyatlarni buzganlik uchun javobgarlik asoslari"],
+  [/\bpa(?:y|id|yment|ys)\b|invoice|unpaid/, "tovar haqini to'lash pul majburiyatini bajarmaganlik uchun javobgarlik"], [/\binterest\b/, 'foizlar pul majburiyatini bajarmaganlik uchun javobgarlik'],
+  [/\bsale|\bsell|\bsold\b|buyer|purchas|\bbought\b/, 'sotuvchi sotib oluvchi tovarni topshirish'], [/\bleas(?:e|ed|es)\b|\brent|landlord|tenant/, 'mulk ijarasi shartnomasi ijaraga beruvchi ijaraga oluvchi'],
+  [/(?:\bleas|\brent|landlord|tenant)[^.?!]*terminat|terminat[^.?!]*(?:\bleas|\brent|tenan)/, 'mulk ijarasi shartnomasini muddatidan oldin bekor qilish'],
+  [/defect|faulty|poor quality|substandard/, "sifatsiz tovar sifati tegishli darajada bo'lmagan tovar"], [/warrant|guarantee period/, 'kafolat muddati'],
+  [/\bloan|\bdebt|borrow|\blend/, 'qarz shartnomasi'], [/\bservices?\b|consult/, "haq evaziga xizmat ko'rsatish shartnomasi"], [/contractor|construction/, 'pudrat shartnomasi'],
+  [/pledge|collateral|mortgage/, 'garov'], [/suret|guarantor/, 'kafillik kafil'], [/power of attorney/, 'ishonchnoma'], [/limitation period|statute of limitations|time[- ]barred/, "da'vo muddati"],
+  [/\bvoid\b|invalid|misrepresent|decei/, 'bitimning haqiqiy emasligi aldash'], [/carriage|freight|cargo|shipment/, 'yuk tashish shartnomasi tashuvchi'], [/insur/, "sug'urta shartnomasi"], [/leasing/, 'lizing shartnomasi'],
+  [/employ|worker|\bstaff\b/, 'mehnat shartnomasi xodim ish beruvchi'], [/dismiss|\bfir(?:e|ed|ing)\b|redundan|lay-?off/, "mehnat shartnomasini bekor qilish ishdan bo'shatish"],
+  [/probation|trial period/, 'dastlabki sinov sinov muddati'], [/salar|\bwage/, 'ish haqi'], [/vacation|annual leave/, "yillik mehnat ta'tili"], [/overtime/, 'ish vaqtidan tashqari ish'],
+  [/\bsick/, 'vaqtincha mehnatga qobiliyatsizlik kasallik'], [/severance/, "ishdan bo'shatish nafaqasi"],
+  [/\btax/, 'soliq'], [/\bvat\b|value[- ]added/, "qo'shilgan qiymat solig'i"], [/profit tax|corporate (?:income )?tax/, "foyda solig'i"], [/withh[oe]ld/, "to'lov manbaida soliq agenti"],
+  [/non-?resident|foreign (?:company|legal entity)/, 'norezident'], [/permanent establishment/, 'doimiy muassasa'], [/dividend/, 'dividend'], [/personal income tax/, "jismoniy shaxslardan olinadigan daromad solig'i"],
+  [/arbitra/, 'arbitraj hakamlik bitimi'], [/jurisdiction|which court|competent court/, 'sudlovga tegishlilik'], [/lawsuit|\bsue\b|litigat|statement of claim/, "da'vo arizasi"], [/economic court|commercial court/, 'iqtisodiy sud'],
+  [/recogni[sz]\w+ (?:of |and )|enforce\w* (?:of )?(?:a |the )?(?:foreign|arbitra)/, 'chet davlat sudlari va arbitrajlarining hal qiluv qarorlarini tan olish va ijroga qaratish'], [/pre-?trial|claim letter|demand letter/, 'talabnoma'],
+  [/refund|money back/, "iste'molchi tovarni almashtirish pulini qaytarish"], [/consumer|\bshop\b|\bstore\b/, "iste'molchi sotuvchi"],
+  [/divorce/, 'nikohdan ajratish ajrashish'], [/alimony|child support/, 'aliment'], [/inherit|\bheirs?\b/, 'meros voris vorislik'], [/\bfine[ds]\b|\ba fine\b|traffic fine/, 'jarima'],
+  [/theft|stolen|\bstole\b/, "o'g'irlik"], [/fraud|\bscam/, 'firibgarlik aldash'], [/\barrest|detain/, 'ushlab turish'], [/lawyer|attorney|defen[cs]e counsel/, 'himoyachi advokat'],
+];
+// Kamida ikki xil inglizcha yordamchi so'z bo'lsa — inglizcha savol (o'zbekcha lotin matnida bu so'zlar uchramaydi).
+const isEnglish = q => !/[а-яёўқғҳ]/i.test(q) && new Set(q.toLowerCase().match(/\b(?:the|and|are|our|with|what|does|have|has|was|were|this|that|which|should|can|must|from|their|they|you|your|is|we|my|not|for)\b/g)).size >= 2;
+export const enGloss = q => isEnglish(q) ? EN_GLOSS.filter(([re]) => re.test(q.toLowerCase())).map(([, uz]) => uz).join('. ') : '';
+
 export function retrieve(query, { k = 8, budget = 14000, bandK = 4, bandBudget = 7000, force = false, eventDate = null, auditCandidates = false } = {}) {
   // auditCandidates is for offline ranking metrics only; never passed by an HTTP endpoint.
-  const gloss = ruGloss(String(query || ''));
+  const gloss = ruGloss(String(query || '')) || enGloss(String(query || ''));
   if (gloss) query = `${query}\n${gloss}.`;
   const missingTraffic=trafficCoverageNotice(query);
   const empty = { passages: [], eventDate, withheld: [], block: missingTraffic||'Mahalliy bazadan mos manba topilmasa, qamrov yetishmasligini ochiq ayting. Norma, modda yoki iqtibosni taxmin qilmang.', provided: emptySets(), bands: new Set(), bandsBy: Object.fromEntries(Object.keys(PLENUMS).map(k => [k, new Set()])), codes: [] };
@@ -928,12 +976,60 @@ export function sourcesPayload(answer, rag, { eventDate = rag?.eventDate || null
 }
 export const sourcesMarker = (answer, rag, opts) => HK_SRC + encodeURIComponent(JSON.stringify(sourcesPayload(answer, rag, opts))) + '⁣';
 
-export function citationReport(answer, provided, { bands = new Set(), bandsBy = null, eventDate = null } = {}) {
+// O'zbekcha bo'lmagan javob (Business / Travel Legal) uchun hisobot inglizcha. So'z mosligi, inkor va subyekt tekshiruvi
+// o'zbekcha lug'atga tayanadi, shuning uchun bu yerda ular "solishtirilmadi" deb ochiq yoziladi, "past" deb ko'rsatilmaydi.
+const EN_RISK = { inkor: 'the statement contains a negation that the cited part of the source does not', istisno: 'the source contains an exception or an “unless otherwise provided” clause — check that the answer takes it into account', muddat: 'a time limit or amount in the statement was not found in the source', subyekt: 'the statement names a party that the source does not mention', tahrir: 'amended after the event date; the text in force at that time is not in the database', 'manba-cheklovi': 'the use of this source is restricted (edition or integrity check pending)', iqtibos: 'the quotation was not found in the cited source text' };
+function citationReportEn(answer, given, bBy, cited, citedAll, eventDate) {
+  const T = c => c.en ? `${c.en} (${c.abbr})` : c.title, unit = (c, n) => c.byArt.get(n)?.law.kind === 'band' ? 'item' : 'Art.', A = (c, a) => a.map(n => `${unit(c, n)} ${n}`).join(', ');
+  const lines = ['\n\n---\n**Source check (automatic):**'];
+  for (const id of CODE_IDS) {
+    const c = CODES[id], ok = [], outside = [], gone = [], missing = [];
+    for (const n of cited[id]) (given[id].has(n) ? ok : c.byArt.has(n) ? outside : c.repealed.has(n) ? gone : missing).push(n);
+    const links = [...new Set(outside.map(n => c.byArt.get(n).law))].map(l => c.laws.length > 1 ? `[lex.uz, part ${qismOf(c, l)}](${l.url})` : `[lex.uz](${l.url})`).join(', ');
+    if (ok.length) lines.push(`- 📄 ${T(c)}: the official text was supplied to the analysis — ${A(c, ok)}.`);
+    if (outside.length) lines.push(`- ⚠️ ${T(c)}: exists, but was not among the supplied excerpts — ${A(c, outside)}. Check the text at ${links}.`);
+    if (gone.length) lines.push(`- 🚫 ${T(c)}: repealed — ${A(c, gone)}.`);
+    if (missing.length) lines.push(`- ❌ ${T(c)}: no such article in the database — ${A(c, missing)}.`);
+  }
+  if (!CODE_IDS.some(id => cited[id].length)) lines.push('- The answer does not cite any code article by number.');
+  for (const [pid, P] of Object.entries(PLENUMS)) {
+    const px = indexOf(pid), cb = citedAll[pid], name = `Supreme Court Plenum resolution No. ${P.num}`;
+    const bOk = cb.filter(n => bBy[pid].has(n)), bOut = cb.filter(n => !bBy[pid].has(n) && n !== '0' && px.byArt.has(n)), bMiss = cb.filter(n => n === '0' || !px.byArt.has(n));
+    if (bOk.length) lines.push(`- 📄 ${name}: items supplied to the analysis — ${bOk.join(', ')}.`);
+    if (bOut.length) lines.push(`- ⚠️ ${name}: items exist but were not supplied — ${bOut.join(', ')}. Check the text.`);
+    if (bMiss.length) lines.push(`- ❌ ${name}: no such item — ${bMiss.join(', ')}.`);
+  }
+  const used = CODE_IDS.filter(id => given[id].size);
+  if (used.length) lines.push(`- Official excerpts supplied for the analysis: ${used.map(id => `${T(CODES[id])} — ${A(CODES[id], [...given[id]])}`).join('; ')}${Object.entries(bBy).filter(([, s]) => s.size).map(([pid, s]) => `; Supreme Court Plenum resolution No. ${PLENUMS[pid].num} — items ${[...s].join(', ')}`).join('')}. Editions in the database: ${used.map(id => `${CODES[id].abbr} ${CODES[id].asOf.replace(/(\d)-qism/g, 'part $1')}`).join('; ')}.`);
+  if (validDate(eventDate)) {
+    const later = [...new Set([...used, ...CODE_IDS.filter(id => cited[id].length)])].flatMap(id => CODES[id].laws.filter(l => eventDate < l.asOf).map(l => `${CODES[id].abbr} ${l.asOf}`));
+    if (later.length) lines.push(`- The event date (${eventDate}) is earlier than the edition in the database (${[...new Set(later)].join(', ')}): check later amendments to the relevant articles.`);
+  }
+  const { claims } = claimChecks(answer, given, { eventDate });
+  if (claims.length) {
+    lines.push('', '**Statements and sources** (automatic check, not a legal guarantee):');
+    for (const c of claims) {
+      const code = Object.values(CODES).find(x => x.abbr === c.code), risks = (c.risks || []).filter(r => r.type !== 'tahrir-noma’lum').map(r => EN_RISK[r.type] || r.type);
+      const status = c.exists === false ? (c.level === 'kuchini yo‘qotgan' ? 'the article has been repealed' : 'not found in the database (article, part or item number)')
+        : c.level === 'xavf' ? 'needs checking: ' + risks.join('; ')
+        : c.level === 'iqtibos topildi' ? 'the quotation is in the source text; this does not guarantee that the conclusion is correct'
+        : c.given ? 'the source exists and its text was supplied to the analysis; the content of the statement is not confirmed automatically'
+        : 'the article exists, but its text was not supplied to the analysis — check it';
+      lines.push(`- ${c.icon} “${c.snippet}” → ${T(code)}, ${unit(code, c.art)} ${c.art}${c.qism ? `, part ${c.qism}` : ''}${c.band ? `, item ${c.band}` : ''}${c.url ? ` · [lex.uz](${c.url}) · edition ${c.asOf}` : ''} — ${status} [reviewed by a lawyer: no].`);
+    }
+  } else lines.push('', '**Sources are missing.** The conclusions are not tied to a specific article, so they cannot be treated as confirmed. To clarify:', ...(used.length ? [] : ['- No matching excerpt was found in the official texts in the database: specify the area of law or the code.']), '- When did the event happen (date)? The applicable edition depends on it.', '- Which documents do you have (contract, receipt, order, decision)?', '- Who are the parties (individual, entrepreneur or organisation) and which side are you on?');
+  lines.push('- Symbols: 🔎 quotation found word for word in the source · 📄 excerpt supplied · ℹ️ excerpt not supplied · ⚠️ needs checking (exception, time limit, amendment) · ❌/🚫 no such source, or repealed.');
+  lines.push('- This check covers article, part and item numbers, whether the official text was supplied to the analysis, and quotations. The official texts are in Uzbek: for an answer in another language the wording of a statement is not compared with the source. The check does not confirm that a conclusion is correct, and no lawyer has reviewed it. Read the source or consult a lawyer before an important decision.');
+  return lines.join('\n');
+}
+
+export function citationReport(answer, provided, { bands = new Set(), bandsBy = null, eventDate = null, lang = 'uz' } = {}) {
   const bBy = { ...Object.fromEntries(Object.keys(PLENUMS).map(k => [k, new Set()])), ...(bandsBy || {}), ...(bandsBy ? {} : { plenum26: bands }) };
   const given = provided instanceof Set ? { ...emptySets(), mk: provided } : { ...emptySets(), ...(provided || {}) };
   const cited = lawRefs(answer), citedAll = bandRefsAll(answer), citedBands = Object.values(citedAll).flat();
   const anyGiven = CODE_IDS.some(id => given[id].size), anyCited = CODE_IDS.some(id => cited[id].length);
   if (!anyGiven && !anyCited && !citedBands.length) return '';
+  if (lang !== 'uz') return citationReportEn(answer, given, bBy, cited, citedAll, eventDate);
   const lines = ['\n\n---\n**Manba tekshiruvi (avtomatik):**'];
   for (const id of CODE_IDS) {
     const c = CODES[id], ok = [], outside = [], gone = [], missing = [];
