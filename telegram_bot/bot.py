@@ -1,5 +1,5 @@
 """
-HuquqYordamchi — O'zbekiston Qonunchiligi va AI Yurist Telegram Boti
+HuquqYordamchi — O'zbekiston qonunchiligi bo'yicha huquqiy axborot Telegram boti
 Muallif: Sizning loyihangiz
 """
 
@@ -44,7 +44,11 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 TELEGRAM_LIMIT = 4000  # Telegram limiti 4096 belgi; zaxira bilan
 MAX_QUESTION_CHARS = 4000
 
-VERIFY_NOTE = "\n\n_⚠️ Umumiy ma'lumot. Modda, muddat va raqamlarni lex.uz da tekshiring._"
+# Kursiv "*...*" bilan: markdown_to_telegram_html "_..._" ni o'girmaydi (pastki chiziq matnda ko'rinib qolardi)
+VERIFY_NOTE = "\n\n*⚠️ Umumiy ma'lumot. Modda, muddat va raqamlarni lex.uz da tekshiring.*"
+AI_NOTE = "\n\n⚠️ Umumiy AI ma’lumoti. Modda va xulosalarni Lex.uz’dagi tegishli tahrirda tekshiring."
+AI_BUTTON = "🤖 AI yordamchiga savol berish"
+OLD_AI_BUTTON = "🤖 AI Yuristga savol berish"  # eski klaviaturasi qolgan foydalanuvchilar uchun
 
 # Sayt javobidagi yashirin belgilar (manbalar paneli uchun \u2063HK:SRC:...\u2063) Telegramda ko'rsatilmaydi
 _HIDDEN_MARKERS = re.compile("\u2063HK:[A-Z]+:[^\u2063]*\u2063?")
@@ -88,7 +92,9 @@ async def ask_site(question: str) -> str:
         if res.status_code == 429:
             return "So‘rovlar limiti tugadi. Birozdan keyin qayta urinib ko‘ring."
         return "⚠️ " + (message or "AI xizmatidan javob olinmadi.") + "\n\nQonunlarning rasmiy matni: https://lex.uz"
-    return _HIDDEN_MARKERS.sub("", res.text).strip() or "AI javobi bo'sh qaytdi. Savolni boshqacha yozib ko'ring."
+    answer = _HIDDEN_MARKERS.sub("", res.text).strip()
+    # Eslatma faqat haqiqiy javobga qo'shiladi (xato va limit xabarlariga emas)
+    return answer + AI_NOTE if answer else "AI javobi bo'sh qaytdi. Savolni boshqacha yozib ko'ring."
 
 
 def markdown_to_telegram_html(text: str) -> str:
@@ -147,7 +153,7 @@ async def send_ai_answer(update: Update, answer: str):
 
 # Shared catalogue with the website: edit data/legal.json and run npm run build.
 LEGAL = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'legal.json').read_text(encoding='utf-8'))
-SITUATIONS = {item['id']: {'title': item['title'], 'text': item['title'] + '\n\n' + item['intro'] + '\n\n' + '\n\n'.join(str(i+1)+'. '+a+'\n'+b for i,(a,b) in enumerate(item['steps'])) + '\n\nAsos: ' + '; '.join(item['laws'])} for item in LEGAL['situations']}
+SITUATIONS = {item['id']: {'title': item['title'], 'text': item['title'] + '\n\n' + item['intro'] + '\n\n' + '\n\n'.join(str(i+1)+'. '+a+'\n'+b for i,(a,b) in enumerate(item['steps'])) + '\n\nAsos: ' + '; '.join(item['laws']) + '\n\nTo‘liq qo‘llanma: ' + SITE_URL + '/vaziyat/' + item['slug'] + '/'} for item in LEGAL['situations']}
 CODES = [(c[1],c[2],c[3]) for c in LEGAL['codes']]
 _user_hits = defaultdict(deque)
 _ai_slots = asyncio.Semaphore(4)
@@ -167,7 +173,7 @@ def main_menu_keyboard():
     return ReplyKeyboardMarkup(
         [
             ["💼 Hayotiy vaziyatlar", "📜 Kodekslar"],
-            ["📝 Hujjat shablonlari", "🤖 AI Yuristga savol berish"],
+            ["📝 Hujjat shablonlari", AI_BUTTON],
             ["ℹ️ Bot haqida va yordam"]
         ],
         resize_keyboard=True
@@ -198,13 +204,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # VAZIYATLARNI CHIQARISH
 async def show_situations(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    keyboard = []
-    keys = list(SITUATIONS.keys())
-    for i in range(0, len(keys), 2):
-        row = [InlineKeyboardButton(SITUATIONS[keys[i]]["title"], callback_data=f"sit_{keys[i]}")]
-        if i + 1 < len(keys):
-            row.append(InlineKeyboardButton(SITUATIONS[keys[i+1]]["title"], callback_data=f"sit_{keys[i+1]}"))
-        keyboard.append(row)
+    # Bir qatorda bitta tugma: uzun nomlar telefonda kesilib qolmasin
+    keyboard = [[InlineKeyboardButton(data["title"], callback_data=f"sit_{key}")] for key, data in SITUATIONS.items()]
 
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text(
@@ -235,9 +236,9 @@ async def show_docs(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "6. Nikohdan ajratish da’vo arizasi\n"
         "7. YHXX jarimasiga shikoyat\n"
         "8. Firibgarlik alomatlari yuzasidan ariza\n\n"
-        "🌐 To'liq generator veb-saytda mavjud!"
+        f"🌐 Namunalar saytda: {SITE_URL}/#hujjatlar"
     )
-    await update.message.reply_text(text, parse_mode="Markdown")
+    await update.message.reply_text(text, parse_mode="Markdown", disable_web_page_preview=True)
 
 # CALLBACK HANDLER (Tugmalar bosilganda)
 async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -265,7 +266,7 @@ async def handle_user_message(update: Update, context: ContextTypes.DEFAULT_TYPE
     elif user_text == "📝 Hujjat shablonlari":
         await show_docs(update, context)
         return
-    elif user_text == "🤖 AI Yuristga savol berish":
+    elif user_text in (AI_BUTTON, OLD_AI_BUTTON):
         await update.message.reply_text("Savolingizni yozing, masalan: *«Meni dam olish kuni ishlatishdi, qo'shimcha haq to'lanadimi?»*", parse_mode="Markdown")
         return
     elif user_text == "ℹ️ Bot haqida va yordam":
@@ -296,7 +297,6 @@ async def handle_user_message(update: Update, context: ContextTypes.DEFAULT_TYPE
             "Qonunlarning rasmiy matni: https://lex.uz"
         )
 
-    answer += "\n\n⚠️ Umumiy AI ma’lumoti. Modda va xulosalarni Lex.uz’dagi tegishli tahrirda tekshiring."
     try:
         await wait_msg.delete()
     except Exception:
