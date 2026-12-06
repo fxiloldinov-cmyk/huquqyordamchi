@@ -701,7 +701,16 @@ const EN_GLOSS = [
 const isEnglish = q => !/[а-яёўқғҳ]/i.test(q) && new Set(q.toLowerCase().match(/\b(?:the|and|are|our|with|what|does|have|has|was|were|this|that|which|should|can|must|from|their|they|you|your|is|we|my|not|for)\b/g)).size >= 2;
 export const enGloss = q => isEnglish(q) ? EN_GLOSS.filter(([re]) => re.test(q.toLowerCase())).map(([, uz]) => uz).join('. ') : '';
 
-export function retrieve(query, { k = 8, budget = 14000, bandK = 4, bandBudget = 7000, force = false, eventDate = null, auditCandidates = false } = {}) {
+// Kodeks oldindan tanlangan rejim ("Sodda tilda"): kodeks nomisiz yozilgan "160-modda", "128-3-modda" yoki faqat "160"
+// tanlangan kodeksning moddasi deb olinadi. Faqat bazada bor moddalar qaytadi.
+function bareArticleRefs(query, id) {
+  const c = CODES[id], t = prep(query).trim(); if (!c) return [];
+  const unit = c.laws.some(l => l.kind === 'band') ? '(?:modda|band)' : 'modda';
+  const toks = /^\d{1,4}(?:-\d{1,4})?$/.test(t) ? [t] : [...t.matchAll(new RegExp(String.raw`(?<![\w-])(\d{1,4}(?:-\d{1,4})?)\s*-\s*${unit}`, 'g'))].map(m => m[1]);
+  return [...new Set(toks.flatMap(tok => { const [x, y] = tok.split('-'); return y && +y > +x ? [x, y] : [tok]; }))].filter(n => c.byArt.has(n));
+}
+
+export function retrieve(query, { k = 8, budget = 14000, bandK = 4, bandBudget = 7000, force = false, eventDate = null, auditCandidates = false, bareRefs = null } = {}) {
   // auditCandidates is for offline ranking metrics only; never passed by an HTTP endpoint.
   const gloss = ruGloss(String(query || '')) || enGloss(String(query || ''));
   if (gloss) query = `${query}\n${gloss}.`;
@@ -709,6 +718,7 @@ export function retrieve(query, { k = 8, budget = 14000, bandK = 4, bandBudget =
   const empty = { passages: [], eventDate, withheld: [], block: missingTraffic||'Mahalliy bazadan mos manba topilmasa, qamrov yetishmasligini ochiq ayting. Norma, modda yoki iqtibosni taxmin qilmang.', provided: emptySets(), bands: new Set(), bandsBy: Object.fromEntries(Object.keys(PLENUMS).map(k => [k, new Set()])), codes: [] };
   const refs = lawRefs(query), strength = domainStrength(query);
   for (const id of CODE_IDS) refs[id] = refs[id].filter(n => CODES[id].byArt.has(n));
+  if (bareRefs && CODES[bareRefs] && !CODE_IDS.some(id => refs[id].length)) refs[bareRefs] = bareArticleRefs(query, bareRefs);
   for (const id of toForce(force)) strength[id] += 3;
   for (const id of CODE_IDS) strength[id] += 2 * refs[id].length;
   // Aniq Plenum bandi so'ralsa, shu Plenum tegishli kodeks ham faollashadi

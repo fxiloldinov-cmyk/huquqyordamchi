@@ -37,14 +37,18 @@ export function parseRss(xml) {
     if (link.startsWith("/")) link = "https://lex.uz" + link;
     if (!/^https:\/\/(www\.)?lex\.uz\//.test(link)) continue; // faqat lex.uz havolalari
     const desc = tag(block, "description");
-    const dm = desc.match(/^(.*?)\s*(?:рег\.\s*№\s*([^.]*?)\.)?\s*Qabul qilingan sana\s*([\d.]+)\.?\s*Kuchga kirish sanasi\s*([\d.]+)/);
+    // Tavsif ikki lentada ikki xil: lotin "… qarori рег. № МЮ 3980. Qabul qilingan sana …" yoki "… qarori №657. Qabul …",
+    // kirill "… қарори АВ рег. № 3980. Қабул қилинган сана …" yoki "… қарори 657-сон. Қабул …".
+    const dm = desc.match(/^(.*?)\s*(?:(?:АВ\s+)?рег\.\s*№\s*(?:МЮ\s+)?([^.]*?)\.|№\s*([^\s.]+)\.|([A-ZА-ЯЎҚҒҲ]{0,3}-?\d[\w-]*?)-сон\.)?\s*(?:Qabul qilingan sana|Қабул қилинган сана)\s*([\d.]+)\.?\s*(?:Kuchga kirish sanasi|Кучга кириш санаси)\s*([\d.]+)/);
+    const num = dm && (dm[3] || dm[4]);
     items.push({
       title,
       url: link,
       organ: (dm ? dm[1] : desc).trim().slice(0, 300),
-      reg: dm && dm[2] ? dm[2].trim().slice(0, 40) : null,
-      adopted: dm ? dm[3].replace(/\.$/, "") : null,
-      effective: dm ? dm[4].replace(/\.$/, "") : null,
+      // Adliya vazirligi davlat ro'yxati raqami (lex.uz kirill lentasida "АВ рег. №") yoki hujjatning o'z raqami
+      reg: dm && dm[2] ? `AV reg. № ${dm[2].trim()}`.slice(0, 40) : num ? `№ ${num}`.slice(0, 40) : null,
+      adopted: dm ? dm[5].replace(/\.$/, "") : null,
+      effective: dm ? dm[6].replace(/\.$/, "") : null,
     });
   }
   return items;

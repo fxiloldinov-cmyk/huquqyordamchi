@@ -117,6 +117,10 @@ function wireTabs(tabs, panels, onChange) {
 
   // Kirill lentasidan kelgan sarlavha lotinga o'giriladi (lotin matn o'zgarmaydi)
   const lat = (s) => (globalThis.HKCore?.toLatin ? HKCore.toLatin(s) : s);
+  // Ro'yxat raqami: eski zaxira yozuvidagi "МЮ 3962" ham "AV reg. № 3962" ko'rinishida chiqadi
+  const regLabel = (s) => lat(String(s || "").replace(/^МЮ\s+/, "AV reg. № "));
+  // "2026-12-03T11:37:02.530Z" -> "03.12.2026"; boshqa ko'rinishdagi sana o'zgarmaydi
+  const dayOf = (s) => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(s || ""); };
 
   function render() {
     const filtered = items.filter((it) => filter === "all" || it.type === filter);
@@ -134,7 +138,7 @@ function wireTabs(tabs, panels, onChange) {
         <div class="news-body">
           <span class="news-type t-${it.type}">${TYPE_LABEL[it.type]}</span>
           <a class="news-title" href="${escapeHtml(it.url)}" target="_blank" rel="noopener">${escapeHtml(lat(it.title))}</a>
-          <p class="news-organ">${escapeHtml(organName(lat(it.organ)))}${it.reg ? ` · ${escapeHtml(it.reg)}` : ""}</p>
+          <p class="news-organ">${escapeHtml(organName(lat(it.organ)))}${it.reg ? ` · ${escapeHtml(regLabel(it.reg))}` : ""}</p>
         </div>
         <div class="news-eff">
           <span class="news-date-label">Kuchga kiradi</span>
@@ -176,10 +180,11 @@ function wireTabs(tabs, panels, onChange) {
       return;
     }
     items = data.items.filter(it=>{try{return /^https:$/.test(new URL(it.url).protocol)&&['lex.uz','www.lex.uz'].includes(new URL(it.url).hostname)}catch{return false}}).map(it=>({...it,type:typeOf(it),archive:live?null:data.updated}));
+    const liveCount=items.length;
     if(live){try{const backup=await load('data/news.json');const present=new Set(items.map(it=>it.type));const urls=new Set(items.map(it=>it.url));items.push(...backup.items.filter(it=>!present.has(typeOf(it))&&!urls.has(it.url)&&/^https:\/\/(www\.)?lex\.uz\//.test(it.url)).map(it=>({...it,type:typeOf(it),archive:backup.updated})));}catch{}}
     filters.querySelectorAll('[data-type]').forEach(b=>{const label=b.dataset.type==='all'?'Barchasi':({qonun:'Qonunlar',farmon:'Farmonlar',qaror:'Qarorlar',buyruq:'Buyruqlar'})[b.dataset.type];b.textContent=label;});
     if (sourceEl) {
-      const when = live ? `oxirgi yuklash: ${escapeHtml(data.updated||"")} (ayrim turlar zaxiradan)` : `${escapeHtml(data.updated || "")} holatiga`;
+      const when = live ? `oxirgi yuklash: ${escapeHtml(dayOf(data.updated))}${items.length>liveCount?" (ayrim turlar zaxiradan)":""}` : `${escapeHtml(dayOf(data.updated))} holatiga`;
       sourceEl.innerHTML = `Manba: <a href="https://lex.uz" target="_blank" rel="noopener">lex.uz</a> rasmiy RSS lentasi · ${when}.`;
     }
     render();

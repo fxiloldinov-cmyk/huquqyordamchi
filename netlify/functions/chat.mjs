@@ -21,7 +21,9 @@ export default async(req,ctx)=>{
  const limited=await guardAi(req,ctx,'chat');if(limited)return limited;
  const selected=legal.codes.find(c=>c[3]===body.codeId);
  const explain=body.task==='explain'&&selected?`\nQONUNNI SODDA TILDA TUSHUNTIRISH. Faqat ${selected[1]} (https://lex.uz/docs/${selected[3]}) doirasida ishlang. Tuzilma: 1)Oddiy ma’nosi; 2)Kimga tegishli; 3)Aniq modda/qism va manba; 4)Kundalik misol; 5)Amaliy qadamlar; 6)Istisno va aniqlashtirish. Foydalanuvchi qo‘ygan matnni rasmiy matn deb tekshirmasdan tasdiqlamang.`:'';
- const rag=retrieve(contents.at(-1).parts[0].text,{k:6,budget:10000,force:CODE_FOR_CATALOG[selected?.[0]],eventDate});
+ // "Sodda tilda": qidiruv frontend qo‘shgan kirish jumlasisiz, foydalanuvchi matni bo‘yicha; kodeks nomisiz "160-modda" tanlangan kodeksga tegishli.
+ const forced=CODE_FOR_CATALOG[selected?.[0]],lastText=contents.at(-1).parts[0].text,ragQuery=explain?lastText.replace(/^[\s\S]*?Savol yoki modda matni:\s*/,'')||lastText:lastText;
+ const rag=retrieve(ragQuery,{k:6,budget:10000,force:forced,eventDate,bareRefs:explain?forced:null});
  const prompt=LEGAL_RULES+rag.block+explain+(body.mode==='student'?'\nTalaba uchun masala, norma, tahlil, xulosa tartibida yozing.':'\nSodda tilda vaziyat, qonuniy asos, amaliy qadamlar, kerakli hujjatlar va ochiq savollarni tushuntiring.');
  // Baholash yoqilgan bo‘lsa: tasodifiy javob ID (so‘rov matnidan hosil qilinmaydi). Yozib bo‘lmasa, chat to‘xtamaydi — faqat baho tugmasi chiqmaydi.
  let responseId=null;if(feedbackEnabled()){try{const id=newResponseId();await issueResponse(id,{sources:sourceIds(rag.provided)});responseId=id;}catch{}}
