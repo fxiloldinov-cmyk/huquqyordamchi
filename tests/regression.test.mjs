@@ -321,6 +321,7 @@ const getStatus = async () => (await status(new Request('https://example.test/ap
 test('status explains a missing key, a leaked key and a referrer-restricted key without exposing it', async () => withKey(async () => {
  delete process.env.GEMINI_API_KEY;
  let s = await getStatus(); assert.equal(s.ok, false); assert.equal(s.sabab, 'kalit_yoq'); assert.match(s.xabar, /qayta deploy/);
+ assert.equal(s.versiya, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, 'status versiyasi package.json bilan bir xil');
  process.env.GEMINI_API_KEY = fakeKey('LEAKED');
  let calls = 0;
  globalThis.fetch = async () => { calls++; return gErr(403, 'PERMISSION_DENIED', null, 'Your API key was reported as leaked. Please use another API key.'); };

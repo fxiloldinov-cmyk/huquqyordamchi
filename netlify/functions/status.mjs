@@ -5,9 +5,11 @@ import { jsonResponse, geminiConfig, callGemini, diagnoseProvider, isRateLimited
 import { LAW_META } from '../shared/rag.mjs';
 import { aiLimits } from '../shared/limits.mjs';
 import { mailConfigured } from '../shared/mail.mjs';
+import pkg from '../../package.json' with {type:'json'};
 
 export const config = { path: '/api/status', method: ['GET'], rateLimit: { windowLimit: 6, windowSize: 60, aggregateBy: ['ip', 'domain'] } };
-const VERSION = '11.6.0';
+// Versiya package.json'dan olinadi — qo'lda yozilgan raqam eskirib qolardi.
+const VERSION = pkg.version;
 
 async function probe(apiKey, model, withSearch) {
   const body = { contents: [{ role: 'user', parts: [{ text: 'Faqat "ok" deb javob bering.' }] }], generationConfig: { maxOutputTokens: 16 }, ...(withSearch ? { tools: [{ google_search: {} }] } : {}) };
