@@ -85,6 +85,7 @@ Windows note: this machine uses PowerShell; `server.ps1` exists as an alternativ
 - Netlify site `huquqyordamchiuz` lives in team "huquqchilar" (owner account farrukhbekfarruxfx@gmail.com). Builds from GitHub pushes are being **skipped** by Netlify; the connected account fxiloldinov@gmail.com cannot deploy it. Deploy needs that owner account (or an invite).
 - **Root cause (confirmed 2026-11-02 on the Deploys page):** "Production deploys are paused because your team has used all of its available credits for this billing cycle." Free plan = 300 credits/month. Usage period resets **2026-11-28**. CLI deploys return 403 for the same reason. Batch changes into one deploy.
 - v11.8–v11.10 arrived as ZIPs (`Downloads\HuquqYordamchi_v11_10.zip`). As of 2026-11-23 everything through v11.13 + Germaniya is **pushed** (main@891f780); the live site still runs an older deploy until Netlify credits reset.
+- 2026-11-28 scheduled deploy run (main@b25fdf5): build + tests OK (218 pass, 2 skip), but **NOT deployed**. The unattended run cannot open a Terminal tab (needs user approval), and the sandbox CLI is Unauthorized; the Netlify connector is fxiloldinov@gmail.com (no deploy rights). Live site still main@1e8f5b6. HK_FEEDBACK_ENABLED / HK_VOICE_ENABLED were **not** set yet. Run the deploy interactively with the owner login.
 - `data/sources/**` is `-text` in `.gitattributes` (hash-checked originals). Heavy audit artefacts in `data/review/{snapshots,candidate-history,comparison-history,yhq-assets}` are git-ignored and stay local.
 
 ## Germaniya bo‘limi (2026-11-23)
